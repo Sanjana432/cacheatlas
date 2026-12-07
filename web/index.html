@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CacheAtlas | Cache trace lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead"><div class="shell mark">
+    <span aria-hidden="true" class="brand-icon"><i></i><i></i><i></i></span>
+    <span>CacheAtlas</span>
+  </div></header>
+  <main class="shell">
+    <header class="intro">
+      <h1>Cache trace lab</h1>
+      <p>Replay memory accesses and see whether each miss came from first use, capacity, or a set collision.</p>
+    </header>
+    <noscript><p>Enable JavaScript to use the browser lab, or run the command-line analyzer.</p></noscript>
+    <div class="workspace">
+      <aside class="panel setup" aria-labelledby="setup-title">
+        <h2 id="setup-title">Trace setup</h2>
+        <form id="config">
+          <label for="sample">Example traces</label>
+          <div class="sample-row">
+            <select id="sample"><option value="conflict">Set collision</option><option value="stride">Sequential stride</option></select>
+            <button type="button" id="load">Load</button>
+          </div>
+          <p class="hint example" id="sample-note"></p>
+          <div class="geometry">
+            <div><label for="sets">Sets</label><select id="sets">
+              <option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option><option>32</option><option>64</option><option>128</option>
+            </select></div>
+            <div><label for="ways">Ways</label><input type="number" id="ways" min="1" max="16" value="1" required></div>
+            <div><label for="line">Line bytes</label><select id="line">
+              <option>4</option><option>8</option><option selected>16</option><option>32</option><option>64</option><option>128</option><option>256</option>
+            </select></div>
+          </div>
+          <label for="trace">Memory addresses</label>
+          <textarea id="trace" rows="10" maxlength="65536" placeholder="0x100&#10;0x104&#10;0x140" aria-describedby="format" spellcheck="false" required></textarea>
+          <p class="hint" id="format">One decimal or hex address per line. Use <code>#</code> for comments.</p>
+          <label for="file">Import a text trace</label><input id="file" type="file" accept=".txt,.trace,text/plain">
+          <button type="submit" id="run" class="primary" disabled>Replay trace</button>
+          <p class="status" id="status" role="status">Loading example…</p>
+        </form>
+      </aside>
+      <section class="output" aria-label="Replay results">
+        <section class="panel overview" aria-labelledby="overview-title">
+          <div class="panel-heading">
+            <div><h2 id="overview-title">Replay summary</h2><p class="hint" id="geometry-result">Run a trace to see its outcomes.</p></div>
+          </div>
+          <dl class="kpis">
+            <div><dt>Target hit rate</dt><dd id="actual">—</dd></div>
+            <div><dt>Shadow hit rate</dt><dd id="shadow">—</dd></div>
+            <div><dt>Memory accesses</dt><dd id="total">—</dd></div>
+          </dl>
+          <div class="timeline">
+            <h3>Access sequence</h3>
+            <canvas id="sequence" role="img" aria-label="The access sequence will appear here."></canvas>
+            <div class="scrub">
+              <label for="seek">Access <output id="current" for="seek">—</output></label>
+              <input type="range" id="seek" min="1" max="1" value="1" disabled>
+            </div>
+          </div>
+          <dl class="legend" aria-label="Cache outcome counts">
+            <div><dt><i class="hit" aria-hidden="true"></i>Hit</dt><dd id="count-hit">—</dd></div>
+            <div><dt><i class="compulsory" aria-hidden="true"></i>Compulsory</dt><dd id="count-compulsory">—</dd></div>
+            <div><dt><i class="capacity" aria-hidden="true"></i>Capacity</dt><dd id="count-capacity">—</dd></div>
+            <div><dt><i class="conflict" aria-hidden="true"></i>Conflict</dt><dd id="count-conflict">—</dd></div>
+          </dl>
+        </section>
+        <section class="panel inspect" aria-labelledby="inspection-title">
+          <h2 id="inspection-title">Inspect access</h2>
+          <p id="reason" aria-live="polite">Select an address in the replay to see its outcome.</p>
+          <dl id="details" class="details" hidden>
+            <div><dt>Address</dt><dd id="address"></dd></div>
+            <div><dt>Cache block</dt><dd id="block"></dd></div>
+            <div><dt>Set / tag</dt><dd id="set-tag"></dd></div>
+            <div><dt>Evicted block</dt><dd id="eviction"></dd></div>
+          </dl>
+        </section>
+        <section class="panel events" aria-labelledby="events-title">
+          <div class="panel-heading">
+            <h2 id="events-title">Access log</h2>
+            <div class="filter"><label for="filter">Show</label><select id="filter" disabled>
+              <option value="all">All accesses</option><option value="miss">All misses</option><option value="compulsory">Compulsory</option>
+              <option value="capacity">Capacity</option><option value="conflict">Conflict</option><option value="hit">Hits</option>
+            </select></div>
+          </div>
+          <div class="table-scroll" role="region" aria-label="Access log table" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Access</th><th scope="col">Address</th><th scope="col">Set</th><th scope="col">Target</th><th scope="col">Shadow</th></tr></thead>
+              <tbody id="rows"><tr><td colspan="5">Replay a trace to see its accesses.</td></tr></tbody>
+            </table>
+          </div>
+          <nav class="paging" aria-label="Access log pages">
+            <span id="page-count" role="status"></span>
+            <button type="button" id="prev" disabled>Previous</button>
+            <button type="button" id="next" disabled>Next</button>
+          </nav>
+        </section>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
