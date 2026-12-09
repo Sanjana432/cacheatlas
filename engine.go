@@ -129,6 +129,10 @@ func simulate(config Config, source string) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
+	return replayAddresses(config, addresses), nil
+}
+
+func replayAddresses(config Config, addresses []uint64) Report {
 	sets := make([]*recency, config.Sets)
 	for index := range sets {
 		sets[index] = newRecency(config.Ways)
@@ -171,7 +175,42 @@ func simulate(config Config, source string) (Report, error) {
 		report.Counts[outcome]++
 		report.Accesses = append(report.Accesses, entry)
 	}
-	return report, nil
+	return report
+}
+
+type sweepRow struct {
+	Config     Config          `json:"config"`
+	Counts     map[Outcome]int `json:"counts"`
+	ShadowHits int             `json:"shadowHits"`
+}
+
+type sweepReport struct {
+	CapacityBytes uint64     `json:"capacityBytes"`
+	AccessCount   int        `json:"accessCount"`
+	Rows          []sweepRow `json:"rows"`
+}
+
+func sweepAssociativity(lines int, lineBytes uint64, source string) (sweepReport, error) {
+	if lines < 1 || lines > 2048 || lines&(lines-1) != 0 {
+		return sweepReport{}, errors.New("lines must be a power of two from 1 to 2048")
+	}
+	if err := (Config{Sets: 1, Ways: 1, LineBytes: lineBytes}).validate(); err != nil {
+		return sweepReport{}, err
+	}
+	addresses, err := parseTrace(source)
+	if err != nil {
+		return sweepReport{}, err
+	}
+	result := sweepReport{CapacityBytes: uint64(lines) * lineBytes, AccessCount: len(addresses)}
+	for ways := 1; ways <= 16 && ways <= lines; ways *= 2 {
+		sets := lines / ways
+		if sets > 128 {
+			continue
+		}
+		report := replayAddresses(Config{Sets: sets, Ways: ways, LineBytes: lineBytes}, addresses)
+		result.Rows = append(result.Rows, sweepRow{Config: report.Config, Counts: report.Counts, ShadowHits: report.ShadowHits})
+	}
+	return result, nil
 }
 
 func hex(value uint64) string {

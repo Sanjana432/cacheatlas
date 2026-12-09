@@ -31,6 +31,7 @@ Save it as `trace.txt` for the command-line version. Both entry points use the s
 
 ```sh
 go run . analyze -trace trace.txt -sets 4 -ways 1 -line 16
+go run . sweep -trace trace.txt -lines 4 -line 16
 go run . sample -name stride
 ```
 
@@ -57,4 +58,8 @@ go vet ./...
 node --check web/app.js
 ```
 
-The suite checks all four outcomes, deterministic eviction, same-capacity associativity, invalid and maximum-size traces, 64-bit addresses, CLI file analysis, and HTTP requests through the actual simulation handler.
+The sweep holds capacity at 64 bytes and tests one, two, and four ways. The bundled conflict trace reports 10, 0, and 0 conflict misses. The JSON includes the hit and miss classes plus the same-capacity fully associative shadow count for each row.
+
+The suite checks all four outcomes, deterministic eviction, same-capacity associativity, invalid and maximum-size traces, 64-bit addresses, the CLI sweep, and HTTP requests through the actual simulation handler.
+
+[Engineering walkthrough](ENGINEERING.md) covers a reproducible comparison, the expected evidence, and the model boundary.

@@ -164,11 +164,12 @@ func parseFlags(args []string, flags *flag.FlagSet) error {
 
 func run(args []string, output io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("use serve, sample or analyze (run with -help for usage)")
+		return errors.New("use serve, sample, analyze or sweep (run with -help for usage)")
 	}
 	switch args[0] {
 	case "-h", "-help", "--help":
 		fmt.Fprintln(output, "Usage: cacheatlas serve [-port 8197] | sample [-name conflict] | analyze -trace FILE [-sets 4 -ways 1 -line 16]")
+		fmt.Fprintln(output, "       cacheatlas sweep -trace FILE [-lines 4 -line 16]")
 		return nil
 	case "serve":
 		flags := flag.NewFlagSet("serve", flag.ContinueOnError)
@@ -199,11 +200,16 @@ func run(args []string, output io.Writer) error {
 		}
 		_, err = io.WriteString(output, entry.Trace)
 		return err
-	case "analyze":
-		flags := flag.NewFlagSet("analyze", flag.ContinueOnError)
+	case "analyze", "sweep":
+		flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 		config := defaults
-		flags.IntVar(&config.Sets, "sets", defaults.Sets, "power-of-two set count")
-		flags.IntVar(&config.Ways, "ways", defaults.Ways, "ways per set")
+		lines := defaults.Sets * defaults.Ways
+		if args[0] == "analyze" {
+			flags.IntVar(&config.Sets, "sets", defaults.Sets, "power-of-two set count")
+			flags.IntVar(&config.Ways, "ways", defaults.Ways, "ways per set")
+		} else {
+			flags.IntVar(&lines, "lines", lines, "power-of-two total cache lines")
+		}
 		flags.Uint64Var(&config.LineBytes, "line", defaults.LineBytes, "power-of-two bytes per line")
 		traceFile := flags.String("trace", "", "path to a trace file (use - for stdin)")
 		if err := parseFlags(args[1:], flags); err != nil {
@@ -225,7 +231,12 @@ func run(args []string, output io.Writer) error {
 		if err != nil {
 			return err
 		}
-		report, err := simulate(config, string(body))
+		var report any
+		if args[0] == "sweep" {
+			report, err = sweepAssociativity(lines, config.LineBytes, string(body))
+		} else {
+			report, err = simulate(config, string(body))
+		}
 		if err != nil {
 			return err
 		}

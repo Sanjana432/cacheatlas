@@ -87,3 +87,36 @@ func TestCLIAnalyzeFileAndPrintSample(t *testing.T) {
 		t.Fatalf("incorrect CLI report: %#v", report.Counts)
 	}
 }
+
+func TestCLISweepComparesEqualCapacity(t *testing.T) {
+	demo, err := example("conflict")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "trace.txt")
+	if err := os.WriteFile(path, []byte(demo.Trace), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := run([]string{"sweep", "-trace", path, "-lines", "4", "-line", "16"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	var result sweepReport
+	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.CapacityBytes != 64 || result.AccessCount != 24 || len(result.Rows) != 3 {
+		t.Fatalf("unexpected sweep: %+v", result)
+	}
+	if result.Rows[0].Counts[conflict] != 10 || result.Rows[1].Counts[conflict] != 0 {
+		t.Fatalf("unexpected conflict counts: %+v", result.Rows)
+	}
+	for _, row := range result.Rows {
+		if row.Config.Sets*row.Config.Ways != 4 || row.ShadowHits != 22 {
+			t.Fatalf("different capacity or shadow outcome: %+v", row)
+		}
+	}
+	if err := run([]string{"sweep", "-trace", path, "-lines", "3"}, &out); err == nil {
+		t.Fatal("invalid capacity was accepted")
+	}
+}
